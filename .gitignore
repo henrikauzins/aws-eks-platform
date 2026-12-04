@@ -5,3 +5,12 @@ trust-policy.json
 permissions.json
 
 *.tar.gz
+
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+crash.log
+*.auto.tfvars
+terraform.tfvars

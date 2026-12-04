@@ -1,0 +1,58 @@
+{{- if .Values.monitoring.alerts }}
+{{- $errorBudget := subf 1.0 .Values.monitoring.sloAvailability | printf "%.4f" }}
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: {{ .Release.Name }}
+  labels:
+    {{- include "hello.labels" . | nindent 4 }}
+spec:
+  groups:
+    - name: {{ .Release.Name }}.slo
+      rules:
+        - record: hello:http_error_ratio:rate5m
+          expr: |
+            sum(rate(http_requests_total{namespace="{{ .Release.Namespace }}",status=~"5.."}[5m]))
+            /
+            clamp_min(sum(rate(http_requests_total{namespace="{{ .Release.Namespace }}"}[5m])), 1e-9)
+        - record: hello:http_error_ratio:rate1h
+          expr: |
+            sum(rate(http_requests_total{namespace="{{ .Release.Namespace }}",status=~"5.."}[1h]))
+            /
+            clamp_min(sum(rate(http_requests_total{namespace="{{ .Release.Namespace }}"}[1h])), 1e-9)
+
+        # Multi-window burn-rate alert (Google SRE workbook): at 14.4x burn,
+        # a 30-day error budget would be gone in about 2 days.
+        - alert: HelloErrorBudgetFastBurn
+          expr: |
+            hello:http_error_ratio:rate5m > (14.4 * {{ $errorBudget }})
+            and
+            hello:http_error_ratio:rate1h > (14.4 * {{ $errorBudget }})
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: "hello is burning its {{ mulf .Values.monitoring.sloAvailability 100 | printf "%.1f" }}% availability SLO fast"
+            description: "5xx ratio is over 14.4x the error budget on both the 5m and 1h windows."
+
+        - alert: HelloHighLatencyP95
+          expr: |
+            histogram_quantile(0.95,
+              sum by (le) (rate(http_request_duration_seconds_bucket{namespace="{{ .Release.Namespace }}"}[5m]))
+            ) > {{ .Values.monitoring.latencyP95Seconds }}
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "hello p95 latency is above {{ .Values.monitoring.latencyP95Seconds }}s"
+
+        - alert: HelloPodsNotReady
+          expr: |
+            kube_deployment_status_replicas_available{namespace="{{ .Release.Namespace }}",deployment="{{ .Release.Name }}"}
+            < kube_deployment_spec_replicas{namespace="{{ .Release.Namespace }}",deployment="{{ .Release.Name }}"}
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "hello has had unavailable replicas for 10 minutes"
+{{- end }}

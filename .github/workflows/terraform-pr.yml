@@ -1,0 +1,175 @@
+name: terraform-pr
+
+# Every infrastructure change goes through a pull request:
+#   1. static checks (format, lint, security scan)
+#   2. a read-only `terraform plan` per stack, posted as a PR comment
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "terraform/**"
+      - "platform/**"
+      - ".github/workflows/terraform-*.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: terraform-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+env:
+  TF_VERSION: "1.10.5"
+  AWS_REGION: eu-west-2
+  TF_IN_AUTOMATION: "true"
+
+jobs:
+  static:
+    name: fmt / lint / security
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+
+      - name: terraform fmt
+        run: terraform fmt -check -recursive -diff terraform
+
+      - name: terraform validate (modules, no backend)
+        run: |
+          for dir in terraform/modules/*/ terraform/bootstrap/ terraform/envs/dev/*/; do
+            echo "::group::$dir"
+            terraform -chdir="$dir" init -backend=false -input=false >/dev/null
+            terraform -chdir="$dir" validate
+            echo "::endgroup::"
+          done
+
+      - uses: terraform-linters/setup-tflint@v4
+
+      - name: tflint
+        run: |
+          tflint --init --config "$GITHUB_WORKSPACE/.tflint.hcl"
+          tflint --recursive --config "$GITHUB_WORKSPACE/.tflint.hcl" --chdir terraform
+
+      - name: checkov
+        uses: bridgecrewio/checkov-action@v12
+        with:
+          directory: terraform
+          framework: terraform
+          config_file: .checkov.yaml
+
+  plan:
+    name: plan (${{ matrix.stack }})
+    needs: static
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write       # OIDC -> read-only plan role
+      pull-requests: write  # post the plan as a comment
+    strategy:
+      fail-fast: false
+      matrix:
+        stack: [cluster, platform]
+    defaults:
+      run:
+        working-directory: terraform/envs/dev/${{ matrix.stack }}
+    env:
+      TF_VAR_budget_alert_email: ${{ vars.BUDGET_ALERT_EMAIL }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+          terraform_wrapper: false
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_PLAN_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Skip platform plan if the cluster doesn't exist yet
+        id: precheck
+        if: matrix.stack == 'platform'
+        run: |
+          if aws eks describe-cluster --name "${{ vars.EKS_CLUSTER_NAME }}" >/dev/null 2>&1; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Cluster not found - platform plan skipped. Apply the cluster stack first."
+          fi
+
+      - name: terraform init
+        if: steps.precheck.outputs.run != 'false'
+        run: terraform init -input=false -backend-config="bucket=${{ vars.TF_STATE_BUCKET }}"
+
+      - name: terraform plan
+        id: plan
+        if: steps.precheck.outputs.run != 'false'
+        run: |
+          set -o pipefail
+          terraform plan -input=false -no-color -lock-timeout=5m -out=tfplan | tee plan.txt
+
+      - name: Comment plan on the PR
+        if: always() && steps.plan.outcome != 'skipped'
+        uses: actions/github-script@v7
+        env:
+          STACK: ${{ matrix.stack }}
+          OUTCOME: ${{ steps.plan.outcome }}
+          PLAN_DIR: terraform/envs/dev/${{ matrix.stack }}
+        with:
+          script: |
+            const fs = require('fs');
+            const path = `${process.env.PLAN_DIR}/plan.txt`;
+            let plan = fs.existsSync(path) ? fs.readFileSync(path, 'utf8') : 'No plan output.';
+            const max = 60000;
+            if (plan.length > max) plan = '...(truncated)...\n' + plan.slice(-max);
+            const summary = (plan.match(/^(Plan:.*|No changes\..*)$/m) || ['see details'])[0];
+            const marker = `<!-- tf-plan-${process.env.STACK} -->`;
+            const body = `${marker}\n### Terraform plan: \`${process.env.STACK}\` (${process.env.OUTCOME})\n**${summary}**\n\n<details><summary>Show plan</summary>\n\n\`\`\`hcl\n${plan}\n\`\`\`\n</details>`;
+            const { data: comments } = await github.rest.issues.listComments({
+              ...context.repo, issue_number: context.issue.number,
+            });
+            const existing = comments.find(c => c.body.includes(marker));
+            if (existing) {
+              await github.rest.issues.updateComment({ ...context.repo, comment_id: existing.id, body });
+            } else {
+              await github.rest.issues.createComment({ ...context.repo, issue_number: context.issue.number, body });
+            }
+
+  cost:
+    name: cost estimate
+    needs: static
+    # Optional: add an INFRACOST_API_KEY secret (free tier) and set the
+    # repository variable INFRACOST_ENABLED=true to turn this on.
+    if: vars.INFRACOST_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+
+      - uses: infracost/actions/setup@v3
+        with:
+          api-key: ${{ secrets.INFRACOST_API_KEY }}
+
+      - name: Baseline cost (main)
+        run: infracost breakdown --path terraform/envs/dev/cluster --format json --out-file /tmp/base.json
+
+      - uses: actions/checkout@v4
+
+      - name: Cost difference (this PR)
+        run: infracost diff --path terraform/envs/dev/cluster --compare-to /tmp/base.json --format json --out-file /tmp/diff.json
+
+      - name: Comment
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          infracost comment github --path /tmp/diff.json \
+            --repo "$GITHUB_REPOSITORY" --pull-request "${{ github.event.pull_request.number }}" \
+            --github-token "$GITHUB_TOKEN" --behavior update

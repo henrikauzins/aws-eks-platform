@@ -1,0 +1,13 @@
+{{- if .Values.monitoring.dashboard }}
+# Picked up by the Grafana sidecar in kube-prometheus-stack (label below).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-dashboard
+  labels:
+    {{- include "hello.labels" . | nindent 4 }}
+    grafana_dashboard: "1"
+data:
+  hello.json: |-
+{{ .Files.Get "dashboards/hello.json" | replace "__NAMESPACE__" .Release.Namespace | indent 4 }}
+{{- end }}

@@ -1,0 +1,47 @@
+replicaCount: 2
+
+image:
+  # Set by CI: --set image.repository=<ecr url> --set image.tag=<git sha>
+  repository: ""
+  tag: ""
+  pullPolicy: IfNotPresent
+
+containerPort: 8000
+
+service:
+  type: LoadBalancer
+  port: 80
+  annotations:
+    service.beta.kubernetes.io/aws-load-balancer-type: "nlb"
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 64Mi
+  limits:
+    cpu: 200m
+    memory: 128Mi
+
+podDisruptionBudget:
+  enabled: true
+  minAvailable: 1
+
+# CIDRs allowed to reach the app port. The NLB forwards client traffic via the
+# nodes, so in practice this is "anyone"; tighten for an internal service.
+ingressAllowedCidrs:
+  - 0.0.0.0/0
+
+externalSecret:
+  enabled: true
+  # From the team-onboarding module outputs.
+  storeName: hello-secrets
+  remoteKey: dev/hello/config
+  refreshInterval: 1h
+
+monitoring:
+  serviceMonitor: true
+  alerts: true
+  dashboard: true
+  # SLO: 99.5% of requests succeed (non-5xx) over 30 days.
+  sloAvailability: 0.995
+  latencyP95Seconds: 0.5

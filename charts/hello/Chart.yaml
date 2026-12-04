@@ -1,0 +1,6 @@
+apiVersion: v2
+name: hello
+description: The hello Python service, deployed the platform's way (hardened pods, metrics, alerts, secrets from AWS).
+type: application
+version: 0.1.0
+appVersion: "dev"

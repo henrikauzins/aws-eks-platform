@@ -1,0 +1,73 @@
+name: app-ci
+
+# Pull request checks for the service: no AWS access needed.
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "app/**"
+      - "charts/**"
+      - ".github/workflows/app-*.yml"
+      - ".github/workflows/build-and-deploy.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: app/requirements*.txt
+      - run: pip install -r requirements-dev.txt
+      - run: pytest -q
+
+  chart:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-helm@v4
+      - name: helm lint
+        run: |
+          helm lint charts/hello --set image.repository=example.com/hello --set image.tag=pr
+          helm lint platform/charts/team-secret-store --set name=x --set namespace=x --set roleArn=arn:aws:iam::111111111111:role/x
+      - name: Render manifests
+        run: |
+          helm template hello charts/hello --namespace hello \
+            --set image.repository=example.com/hello --set image.tag=pr > rendered.yaml
+          echo "Rendered $(grep -c '^kind:' rendered.yaml) objects"
+      - name: Validate against Kubernetes schemas
+        run: |
+          curl -sSL https://github.com/yannh/kubeconform/releases/download/v0.6.7/kubeconform-linux-amd64.tar.gz | tar xz kubeconform
+          ./kubeconform -strict -summary \
+            -schema-location default \
+            -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
+            rendered.yaml
+
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Build
+        uses: docker/build-push-action@v6
+        with:
+          context: app
+          load: true
+          tags: hello:pr-${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Scan image (fail on fixable HIGH/CRITICAL)
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: hello:pr-${{ github.sha }}
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"

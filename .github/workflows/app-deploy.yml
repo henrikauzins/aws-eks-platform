@@ -1,0 +1,31 @@
+name: app-deploy
+
+# The hello service's own pipeline is three lines of config: it calls the
+# platform's reusable workflow, which is the "paved road" any team can use.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "app/**"
+      - "charts/hello/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: deploy-hello
+  cancel-in-progress: false
+
+jobs:
+  deliver:
+    uses: ./.github/workflows/build-and-deploy.yml
+    with:
+      service: hello
+      app-path: app
+      chart-path: charts/hello
+      namespace: hello
+      ecr-repository: ${{ vars.ECR_REPOSITORY }}
+      cluster-name: ${{ vars.EKS_CLUSTER_NAME }}
+      role-arn: ${{ vars.AWS_DEPLOY_ROLE_ARN }}

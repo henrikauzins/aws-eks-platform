@@ -1,0 +1,5 @@
+# Set by the team-onboarding Terraform module.
+name: ""
+namespace: ""
+region: eu-west-2
+roleArn: ""

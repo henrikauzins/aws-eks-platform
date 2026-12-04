@@ -1,0 +1,7 @@
+# Repo-wide checkov settings. Individual exceptions live next to the resource
+# as `#checkov:skip=<id>:<reason>` so the reason is reviewed with the code.
+compact: true
+quiet: true
+skip-path:
+  - .terraform
+download-external-modules: false
