@@ -7,7 +7,7 @@ The Kubernetes and Helm providers need the cluster's endpoint and CA to configur
 
 ## Decision
 Each environment has two roots:
-- `envs/dev/cluster`: VPC, EKS, access entries, budget (AWS provider only)
+- `envs/dev/cluster`: VPC, EKS, access entries (AWS provider only)
 - `envs/dev/platform`: External Secrets, monitoring, team onboarding (AWS, Kubernetes, Helm). It finds the cluster by name with a data source.
 
 The apply pipeline runs them in order. The PR pipeline skips the platform plan until the cluster exists.

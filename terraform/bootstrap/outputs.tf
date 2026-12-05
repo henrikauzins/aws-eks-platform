@@ -12,3 +12,11 @@ output "apply_role_arn" {
   description = "GitHub repository variable AWS_APPLY_ROLE_ARN."
   value       = module.apply_role.role_arn
 }
+
+output "budget_thresholds_usd" {
+  description = "The USD amounts the GBP budget alerts were converted to."
+  value = {
+    warn  = local.budget_warn_usd
+    limit = local.budget_limit_usd
+  }
+}

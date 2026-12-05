@@ -1,0 +1,7 @@
+# Copy to terraform.tfvars (git-ignored) and fill in before `terraform apply`.
+budget_alert_email = "you@example.com"
+
+# Optional overrides (defaults shown):
+# budget_warn_gbp  = 20
+# budget_limit_gbp = 50
+# gbp_to_usd_rate  = 1.25
