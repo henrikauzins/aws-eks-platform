@@ -169,11 +169,12 @@ data "aws_iam_policy_document" "state_access" {
 module "plan_role" {
   source = "../modules/github-oidc"
 
-  role_name           = "${var.project}-gha-terraform-plan"
-  description         = "Terraform plan on pull requests (read-only)"
-  subjects            = ["repo:${local.repo}:pull_request"]
-  managed_policy_arns = ["arn:aws:iam::aws:policy/ReadOnlyAccess"]
-  inline_policy_json  = data.aws_iam_policy_document.state_access.json
+  role_name            = "${var.project}-gha-terraform-plan"
+  description          = "Terraform plan on pull requests (read-only)"
+  subjects             = ["repo:${local.repo}:pull_request"]
+  managed_policy_arns  = ["arn:aws:iam::aws:policy/ReadOnlyAccess"]
+  create_inline_policy = true
+  inline_policy_json   = data.aws_iam_policy_document.state_access.json
 
   depends_on = [aws_iam_openid_connect_provider.github]
 }

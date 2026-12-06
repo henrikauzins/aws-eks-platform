@@ -25,8 +25,14 @@ variable "managed_policy_arns" {
   default     = []
 }
 
+variable "create_inline_policy" {
+  description = "Attach inline_policy_json to the role. A plain bool so the resource count is known at plan time, even when the JSON itself is only known after apply."
+  type        = bool
+  default     = false
+}
+
 variable "inline_policy_json" {
-  description = "Optional inline policy document (JSON)."
+  description = "Inline policy document (JSON). Used only when create_inline_policy is true."
   type        = string
   default     = null
 }
