@@ -90,6 +90,7 @@ resource "aws_eks_cluster" "this" {
   #checkov:skip=CKV_AWS_37:api, audit and authenticator logs are enabled; controllerManager and scheduler are left off to save CloudWatch cost in dev
   #checkov:skip=CKV_AWS_39:Public endpoint is needed for GitHub-hosted runners; access is still IAM-authenticated, and public_access_cidrs can narrow it
   #checkov:skip=CKV_AWS_38:See CKV_AWS_39 - CIDRs are a variable so a self-hosted runner setup can lock this down
+  #checkov:skip=CKV_AWS_339:Checkov's hard-coded version list lags AWS (stops at 1.35); the version is checked against the EKS calendar instead, and upgrade_policy STANDARD below
   name     = var.name
   version  = var.kubernetes_version
   role_arn = aws_iam_role.cluster.arn
