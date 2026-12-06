@@ -51,11 +51,11 @@ variable "github_repo_id" {
 variable "external_secrets_chart_version" {
   description = "external-secrets Helm chart version."
   type        = string
-  default     = "0.10.4"
+  default     = "2.15.0"
 }
 
 variable "kube_prometheus_stack_chart_version" {
   description = "kube-prometheus-stack Helm chart version."
   type        = string
-  default     = "65.1.1"
+  default     = "94.5.0"
 }
