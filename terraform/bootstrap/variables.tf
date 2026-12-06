@@ -22,6 +22,24 @@ variable "github_repo" {
   default     = "aws-eks-platform"
 }
 
+# GitHub puts these immutable IDs in the OIDC `sub` claim for repos created,
+# renamed or transferred after 15 July 2026, e.g.
+#   repo:henrikauzins@37082293/aws-eks-platform@1483219489:pull_request
+# Matching on IDs also means a re-registered owner or repo name can't
+# reuse our trust policies. Find them with:
+#   gh api repos/<owner>/<repo> --jq '.owner.id, .id'
+variable "github_owner_id" {
+  description = "Numeric ID of the GitHub owner (immutable)."
+  type        = number
+  default     = 37082293
+}
+
+variable "github_repo_id" {
+  description = "Numeric ID of the GitHub repository (immutable)."
+  type        = number
+  default     = 1483219489
+}
+
 variable "budget_alert_email" {
   description = "Where budget alerts go. Put it in terraform.tfvars (git-ignored), not in code."
   type        = string

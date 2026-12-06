@@ -22,9 +22,10 @@ data "aws_iam_policy_document" "trust" {
       values   = ["sts.amazonaws.com"]
     }
 
-    # e.g. "repo:henrikauzins/aws-eks-platform:ref:refs/heads/main"
-    #      "repo:henrikauzins/aws-eks-platform:environment:dev"
-    #      "repo:henrikauzins/aws-eks-platform:pull_request"
+    # e.g. "repo:henrikauzins@37082293/aws-eks-platform@1483219489:ref:refs/heads/main"
+    #      "repo:henrikauzins@37082293/aws-eks-platform@1483219489:environment:dev"
+    #      "repo:henrikauzins@37082293/aws-eks-platform@1483219489:pull_request"
+    # (GitHub's immutable-ID subject format; older repos send owner/repo only.)
     condition {
       test     = "StringEquals"
       variable = "token.actions.githubusercontent.com:sub"

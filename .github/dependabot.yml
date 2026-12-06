@@ -17,3 +17,10 @@ updates:
       - /terraform/envs/dev/cluster
       - /terraform/envs/dev/platform
     schedule: { interval: weekly }
+    ignore:
+      # helm 3.x and kubernetes 3.x change provider/resource syntax and would
+      # fail `terraform validate`. Move to them in their own deliberate PR.
+      - dependency-name: hashicorp/helm
+        update-types: ["version-update:semver-major"]
+      - dependency-name: hashicorp/kubernetes
+        update-types: ["version-update:semver-major"]
