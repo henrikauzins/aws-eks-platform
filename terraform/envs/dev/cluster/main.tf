@@ -1,5 +1,7 @@
 # Layer 1 of 2 for the dev environment: AWS infrastructure.
-#   network -> EKS cluster (+ access for CI roles and you) -> cost budget
+#   network -> EKS cluster (+ access for CI roles and you)
+# (The cost budget lives in ../../../bootstrap so that destroying this stack
+# doesn't delete it.)
 # Layer 2 (../platform) installs everything that runs *inside* the cluster.
 # They are split because Kubernetes/Helm providers can't be configured from
 # a cluster that the same plan is still creating.
@@ -71,35 +73,4 @@ module "eks" {
 
   node_instance_types = var.node_instance_types
   node_capacity_type  = var.node_capacity_type
-}
-
-# ---------------------------------------------------------------------------
-# FinOps: a monthly budget so a forgotten cluster gets noticed quickly
-# ---------------------------------------------------------------------------
-
-resource "aws_budgets_budget" "monthly" {
-  name         = "${local.name}-monthly"
-  budget_type  = "COST"
-  limit_amount = tostring(var.monthly_budget_usd)
-  limit_unit   = "USD"
-  time_unit    = "MONTHLY"
-
-  dynamic "notification" {
-    for_each = [50, 80, 100]
-    content {
-      comparison_operator        = "GREATER_THAN"
-      threshold                  = notification.value
-      threshold_type             = "PERCENTAGE"
-      notification_type          = "ACTUAL"
-      subscriber_email_addresses = [var.budget_alert_email]
-    }
-  }
-
-  notification {
-    comparison_operator        = "GREATER_THAN"
-    threshold                  = 100
-    threshold_type             = "PERCENTAGE"
-    notification_type          = "FORECASTED"
-    subscriber_email_addresses = [var.budget_alert_email]
-  }
 }

@@ -57,14 +57,3 @@ variable "extra_admin_arns" {
   type        = list(string)
   default     = []
 }
-
-variable "monthly_budget_usd" {
-  description = "Monthly cost budget for alerts."
-  type        = number
-  default     = 60
-}
-
-variable "budget_alert_email" {
-  description = "Where budget alerts go. Set in GitHub as TF_VAR_budget_alert_email."
-  type        = string
-}

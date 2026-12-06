@@ -75,8 +75,6 @@ jobs:
     defaults:
       run:
         working-directory: terraform/envs/dev/${{ matrix.stack }}
-    env:
-      TF_VAR_budget_alert_email: ${{ vars.BUDGET_ALERT_EMAIL }}
     steps:
       - uses: actions/checkout@v4
 

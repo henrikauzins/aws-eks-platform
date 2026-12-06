@@ -56,13 +56,13 @@ flowchart LR
 | **Safe deploys** | Helm `--atomic --wait`: a release whose pods don't become ready is rolled back automatically. PodDisruptionBudget, zone spread, zero-downtime rolling updates |
 | **Observability and SLOs** | kube-prometheus-stack. The app exports RED metrics, ships its own ServiceMonitor and Grafana dashboard, and defines a 99.5% availability SLO with a multi-window burn-rate alert |
 | **Paved road** | Services deploy through one reusable workflow (`build-and-deploy.yml`). The `hello` service's own pipeline is a dozen lines of config |
-| **FinOps** | Cost allocation tags on everything, an AWS Budget with email alerts, a single NAT gateway, ECR lifecycle rules, short log retention, and a one-click `terraform-destroy` workflow ([ADR 0006](docs/adr/0006-cost-choices.md)) |
+| **FinOps** | Cost allocation tags on everything, an account-wide AWS Budget (alerts at about £20 and £50) that survives teardown, a single NAT gateway, ECR lifecycle rules, short log retention, and a one-click `terraform-destroy` workflow ([ADR 0006](docs/adr/0006-cost-choices.md)) |
 
 ## Repository layout
 
 ```
 terraform/
-  bootstrap/            run once locally: state bucket, OIDC provider, plan + apply roles
+  bootstrap/            run once locally: state bucket, OIDC provider, plan + apply roles, cost budget
   modules/
     network/            VPC, 3x public + private subnets, NAT, flow logs
     eks/                cluster, access entries, add-ons, managed node group
@@ -70,7 +70,7 @@ terraform/
     github-oidc/        IAM role trusted by specific GitHub OIDC subjects
     team-onboarding/    the paved road for a new team (AWS + Kubernetes side)
   envs/dev/
-    cluster/            layer 1: network, EKS, budget
+    cluster/            layer 1: network, EKS
     platform/           layer 2: External Secrets, monitoring, teams
 platform/charts/
   team-secret-store/    ClusterSecretStore usable from one namespace only
@@ -91,10 +91,14 @@ docs/adr/               architecture decision records
 
 ```bash
 cd terraform/bootstrap
+cp terraform.tfvars.example terraform.tfvars   # set budget_alert_email
 terraform init
+terraform plan     # read every resource it will create before applying
 terraform apply
 terraform output   # note state_bucket, plan_role_arn, apply_role_arn
 ```
+
+Bootstrap keeps its own state in a local `terraform.tfstate` (git-ignored), because it creates the bucket every other stack stores its state in. Back that file up somewhere safe. It also creates an account-wide AWS Budget that emails you when actual spend passes about £20 and about £50 in a month (and when the forecast passes £50). AWS sends a confirmation email to the address first; accept it or the alerts won't arrive.
 
 ### 2. Configure GitHub
 
@@ -107,12 +111,17 @@ terraform output   # note state_bucket, plan_role_arn, apply_role_arn
 | `TF_STATE_BUCKET` | `state_bucket` output from bootstrap |
 | `AWS_PLAN_ROLE_ARN` | `plan_role_arn` output |
 | `AWS_APPLY_ROLE_ARN` | `apply_role_arn` output |
-| `BUDGET_ALERT_EMAIL` | where budget alerts should go |
 | `EKS_CLUSTER_NAME` | `hello-platform-dev` |
 | `ECR_REPOSITORY` | `hello` (after step 3) |
 | `AWS_DEPLOY_ROLE_ARN` | `hello_deploy_role_arn` output of the platform stack (after step 3) |
 
-**Settings → Branches**: protect `main`. Require a PR and the `static` and `plan` checks.
+**Settings → Branches → Add classic branch protection rule** for `main`:
+
+- Require a pull request before merging (0 approvals, since you can't approve your own PR)
+- Do not allow bypassing the above settings, so the rule applies to you as admin too
+- Leave force pushes and deletions blocked (the default)
+
+Don't make the `terraform-pr` checks *required* yet. That workflow only runs when a PR touches `terraform/`, `platform/` or its own files, so a required check would leave an app-only PR waiting forever. Revisit this once the pipelines are running.
 
 ### 3. Build the platform
 
