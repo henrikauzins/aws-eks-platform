@@ -215,7 +215,7 @@ module "team_hello" {
   team                      = "hello"
   environment               = var.environment
   cluster_name              = local.cluster_name
-  github_subjects           = ["repo:${var.github_owner}/${var.github_repo}:ref:refs/heads/main"]
+  github_subjects           = ["repo:${var.github_owner}@${var.github_owner_id}/${var.github_repo}@${var.github_repo_id}:ref:refs/heads/main"]
   external_secrets_role_arn = aws_iam_role.external_secrets.arn
   secret_store_chart_path   = "${path.root}/../../../../platform/charts/team-secret-store"
 

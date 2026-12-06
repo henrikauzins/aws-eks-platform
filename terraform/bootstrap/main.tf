@@ -35,7 +35,8 @@ data "aws_caller_identity" "current" {}
 
 locals {
   state_bucket = "${var.project}-tfstate-${data.aws_caller_identity.current.account_id}"
-  repo         = "${var.github_owner}/${var.github_repo}"
+  # Form GitHub uses in the OIDC `sub` claim (see github_owner_id).
+  oidc_repo = "${var.github_owner}@${var.github_owner_id}/${var.github_repo}@${var.github_repo_id}"
 }
 
 # ---------------------------------------------------------------------------
@@ -171,7 +172,7 @@ module "plan_role" {
 
   role_name            = "${var.project}-gha-terraform-plan"
   description          = "Terraform plan on pull requests (read-only)"
-  subjects             = ["repo:${local.repo}:pull_request"]
+  subjects             = ["repo:${local.oidc_repo}:pull_request"]
   managed_policy_arns  = ["arn:aws:iam::aws:policy/ReadOnlyAccess"]
   create_inline_policy = true
   inline_policy_json   = data.aws_iam_policy_document.state_access.json
@@ -189,7 +190,7 @@ module "apply_role" {
 
   role_name            = "${var.project}-gha-terraform-apply"
   description          = "Terraform apply from the protected dev environment"
-  subjects             = ["repo:${local.repo}:environment:dev"]
+  subjects             = ["repo:${local.oidc_repo}:environment:dev"]
   managed_policy_arns  = ["arn:aws:iam::aws:policy/AdministratorAccess"]
   max_session_duration = 7200
 
