@@ -48,7 +48,10 @@ resource "aws_iam_role_policy_attachment" "managed" {
 }
 
 resource "aws_iam_role_policy" "inline" {
-  count = var.inline_policy_json == null ? 0 : 1
+  # Decided by a bool, not by `inline_policy_json != null`: the JSON often
+  # references resources created in the same apply (e.g. the state bucket ARN),
+  # and Terraform can't size `count` from a value it won't know until apply.
+  count = var.create_inline_policy ? 1 : 0
 
   name   = "${var.role_name}-inline"
   role   = aws_iam_role.this.id

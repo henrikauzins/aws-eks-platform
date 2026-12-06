@@ -72,10 +72,11 @@ data "aws_iam_policy_document" "deploy" {
 module "deploy_role" {
   source = "../github-oidc"
 
-  role_name          = "${var.cluster_name}-${var.team}-deploy"
-  description        = "Deploys team ${var.team} to namespace ${var.team} on ${var.cluster_name}"
-  subjects           = var.github_subjects
-  inline_policy_json = data.aws_iam_policy_document.deploy.json
+  role_name            = "${var.cluster_name}-${var.team}-deploy"
+  description          = "Deploys team ${var.team} to namespace ${var.team} on ${var.cluster_name}"
+  subjects             = var.github_subjects
+  create_inline_policy = true
+  inline_policy_json   = data.aws_iam_policy_document.deploy.json
 }
 
 resource "aws_eks_access_entry" "deployers" {
