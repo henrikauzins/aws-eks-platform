@@ -37,7 +37,7 @@ variable "vpc_cidr" {
 variable "kubernetes_version" {
   description = "EKS version. Pick one in standard support: aws eks describe-cluster-versions --query 'clusterVersions[?versionStatus==`STANDARD_SUPPORT`].clusterVersion'"
   type        = string
-  default     = "1.34"
+  default     = "1.37"
 }
 
 variable "node_instance_types" {
@@ -53,7 +53,7 @@ variable "node_capacity_type" {
 }
 
 variable "extra_admin_arns" {
-  description = "Your own IAM role/user ARN(s) so you can run kubectl locally."
+  description = "Your own IAM role/user ARN(s) so you can run kubectl locally. Not the root user: EKS access entries don't accept it."
   type        = list(string)
-  default     = []
+  default     = ["arn:aws:iam::030595024239:user/henrik-admin"]
 }
