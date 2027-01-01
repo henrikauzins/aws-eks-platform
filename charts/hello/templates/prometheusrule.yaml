@@ -12,12 +12,12 @@ spec:
       rules:
         - record: hello:http_error_ratio:rate5m
           expr: |
-            sum(rate(http_requests_total{namespace="{{ .Release.Namespace }}",status=~"5.."}[5m]))
+            (sum(rate(http_requests_total{namespace="{{ .Release.Namespace }}",status=~"5.."}[5m])) or vector(0))
             /
             clamp_min(sum(rate(http_requests_total{namespace="{{ .Release.Namespace }}"}[5m])), 1e-9)
         - record: hello:http_error_ratio:rate1h
           expr: |
-            sum(rate(http_requests_total{namespace="{{ .Release.Namespace }}",status=~"5.."}[1h]))
+            (sum(rate(http_requests_total{namespace="{{ .Release.Namespace }}",status=~"5.."}[1h])) or vector(0))
             /
             clamp_min(sum(rate(http_requests_total{namespace="{{ .Release.Namespace }}"}[1h])), 1e-9)
 

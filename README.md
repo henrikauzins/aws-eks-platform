@@ -150,6 +150,13 @@ kubectl -n monitoring port-forward svc/kube-prometheus-stack-grafana 3000:80
 terraform -chdir=terraform/envs/dev/platform output -raw grafana_admin_password
 ```
 
+Alert drill: with traffic running, make half the requests fail, wait for `HelloErrorBudgetFastBurn` to fire (it needs over 7.2% errors on the 5m and 1h windows for 2 minutes), then switch it off.
+
+```bash
+kubectl -n hello set env deployment/hello FAULT_RATE=0.5
+kubectl -n hello set env deployment/hello FAULT_RATE-
+```
+
 Change the greeting without a redeploy: update `dev/hello/config` in Secrets Manager. External Secrets syncs it within the refresh interval, and the next pod restart picks it up.
 
 ## Onboarding another team

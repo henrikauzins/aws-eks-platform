@@ -1,7 +1,8 @@
 import os
+import random
 import time
 
-from flask import Flask, Response, g, jsonify, request
+from flask import Flask, Response, abort, g, jsonify, request
 from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_latest
 
 app = Flask(__name__)
@@ -9,6 +10,9 @@ app = Flask(__name__)
 VERSION = os.environ.get("APP_VERSION", "dev")
 # Injected from AWS Secrets Manager by External Secrets Operator.
 GREETING = os.environ.get("GREETING", "hello from python")
+# Alert drill: share of requests to / that fail with a 500 (0 = off, 0.5 = half).
+# Only settable on the Deployment, so callers can't switch it on.
+FAULT_RATE = float(os.environ.get("FAULT_RATE", "0"))
 
 REQUESTS = Counter(
     "http_requests_total",
@@ -42,6 +46,8 @@ def _record(response):
 
 @app.get("/")
 def index():
+    if random.random() < FAULT_RATE:
+        abort(500)
     return jsonify(message=GREETING, version=VERSION)
 
 

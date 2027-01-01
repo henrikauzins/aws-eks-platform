@@ -34,3 +34,17 @@ def test_unknown_path_is_404_and_counted_as_unmatched():
     assert c.get("/nope").status_code == 404
     text = c.get("/metrics").get_data(as_text=True)
     assert 'path="unmatched",status="404"' in text
+
+
+def test_fault_rate_is_off_by_default():
+    assert app_module.FAULT_RATE == 0
+
+
+def test_fault_rate_returns_counted_500s_but_keeps_probes_healthy(monkeypatch):
+    monkeypatch.setattr(app_module, "FAULT_RATE", 1.0)
+    c = client()
+    assert c.get("/").status_code == 500
+    assert c.get("/healthz").status_code == 200
+    assert c.get("/readyz").status_code == 200
+    text = c.get("/metrics").get_data(as_text=True)
+    assert 'http_requests_total{method="GET",path="/",status="500"}' in text
