@@ -5,7 +5,7 @@ variable "name" {
 
 variable "kubernetes_version" {
   description = "EKS Kubernetes version. Check what is in standard support with `aws eks describe-cluster-versions`."
-  type        = string
+       type        = string
 }
 
 variable "subnet_ids" {
